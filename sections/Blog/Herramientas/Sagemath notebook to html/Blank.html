@@ -1,0 +1,327 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="UTF-8">
+<title>Sage notebook</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<style>
+    body {
+        font-family: "Courier New", Courier, "Lucida Console", "SF Mono", "Roboto Mono", monospace;
+        margin: 0em auto 0 auto;
+        padding: 2em;
+        width: 70vw;
+        min-width: 500px;
+    }
+
+    .sage-cell {
+        padding-top: 1em;
+        padding-bottom: 1em;
+    }
+
+    button.sagecell_evalButton {
+        position: fixed;
+        left: 1em;
+        width: 5em;
+    }
+
+    .sagecell button.sagecell_evalButton {
+        display: none;
+        top: 1em;
+        z-index: 2;
+    }
+
+    #fake_eval_button {
+        top: 1em;
+        z-index: 1;
+        background-color: white;
+        pointer-events: none;
+    }
+
+    #download_button {
+        top: 4em;
+        z-index: 1;
+    }
+
+    .sage-cell:focus-within button.sagecell_evalButton {
+        display: inline;
+    }
+
+    .sage-cell .CodeMirror{
+        border-width: 1px !important;
+    }
+
+    .sage-cell:focus-within .CodeMirror{
+        border-color: lightblue;
+    }
+
+    .sagecell .CodeMirror-scroll { max-height: none !important; }
+
+    .sagecell_poweredBy { display: none;}
+
+    ul {
+        padding-left: 1em;
+    }
+</style>
+
+<script src="https://sagecell.sagemath.org/static/embedded_sagecell.js"></script>
+<script type="text/javascript">
+MathJax = { tex: { inlineMath: [["$", "$"]], processEscapes: true} }
+sagecell.makeSagecell({"inputLocation": ".sage-cell", "linked": "true", "evalButtonText": "Run", "hide": ["fullScreen"]});
+
+function markdownParser(text) {
+	const toHTML = text
+		.replace(/^### (.*$)/gim, '<h3>$1</h3>')    // h3 tag
+		.replace(/^## (.*$)/gim, '<h2>$1</h2>')     // h2 tag
+		.replace(/^# (.*$)/gim, '<h1>$1</h1>')      // h1 tag
+		.replace(/\*\*(.*)\*\*/gim, '<b>$1</b>')    // bold text
+		.replace(/\*(.*)\*/gim, '<i>$1</i>')        // italic text
+        .replace(/^\s+[\*|+|-][ |.](.*)/gim, '<ul><ul><li>$1</li></ul></ul>' ).replace(/<\/ul\>\n<ul\>/g, '\n' )       // unordered list, indentation 1
+        .replace(/^\s*[\*|+|-][ |.](.*)/gim, '<ul><li>$1</li></ul>' ).replace(/<\/ul\>\n<ul\>/g, '\n' )                // unordered list, indentation 0
+    ;
+	return toHTML.trim(); // using trim method to remove whitespace
+}
+function updateSource(source) {
+    var code_cells = document.querySelectorAll(".CodeMirror");
+    var curr_cell;
+
+    var j = 0;
+    for (var i=0; i < code_cells.length; i++) {
+        curr_cell = code_cells[i].CodeMirror.getValue();
+
+        while (source[j].cell_type != "code") {j++;}
+        source[j].source = curr_cell;
+        j++;
+    }
+}
+function createNotebook(source, heading) {
+    // Add heading ()
+    var notebook_str = heading + "\n";
+
+    notebook_str += '<script src="https://sagecell.sagemath.org/static/embedded_sagecell.js"></scr' + 'ipt>\n';
+
+    notebook_str += '<script type="text/javascript">\n';
+    notebook_str += 'MathJax = { tex: { inlineMath: [["$", "$"]], processEscapes: true} }\n';
+    notebook_str += 'sagecell.makeSagecell({"inputLocation": ".sage-cell", "linked": "true", "evalButtonText": "Run", "hide": ["fullScreen"]});\n\n';
+    notebook_str += markdownParser.toString() + "\n";
+    notebook_str += updateSource.toString() + "\n";
+    notebook_str += createNotebook.toString() + "\n";
+    notebook_str += download.toString() + "\n";
+    notebook_str += createAndDownload.toString() + "\n";
+    //notebook_str +=
+    notebook_str += '</scr' + 'ipt>\n';
+    notebook_str += '\n';
+
+    notebook_str += '<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></scr' + 'ipt> \n\n';
+
+    // Add variables for saving
+    notebook_str += String.raw`<script type="text/javascript">` + "\n";
+    notebook_str += String.raw`    source = ` + JSON.stringify(source) + ";\n";
+    //notebook_str += "    heading = \"" + JSON.stringify(heading).slice(1,-1)) + "\"\n";
+    notebook_str += "    heading = String.raw`" + heading + "`\n";
+    notebook_str += '</scr' + 'ipt>' + "\n";
+    notebook_str += '\n';
+
+    // Add notebook content
+    notebook_str += '<!----------------------------------------------------------------->\n';
+    notebook_str += String.raw`<body>` + "\n";
+    notebook_str += '\n';
+    notebook_str += String.raw`<button id="fake_eval_button" class="sagecell_evalButton ui-button ui-corner-all ui-widget">Run</button>` + "\n";
+    notebook_str += String.raw`<button id="download_button" class="sagecell_evalButton ui-button ui-corner-all ui-widget" onclick="createAndDownload(source)">Save</button>` + "\n";
+    notebook_str += '\n';
+
+    for (var i=0; i < source.length; i++) {
+        var curr_cell = source[i];
+
+        if (curr_cell.cell_type == "markdown") {
+            for (var j=0; j < curr_cell.source.length; j++) {
+                var curr_line = curr_cell.source[j];
+                notebook_str += markdownParser(curr_line) + "\n";
+            }
+            notebook_str += "\n\n";
+        }
+        else if (curr_cell.cell_type == "code") {
+            notebook_str += String.raw`<div class="sage-cell">` + "\n";
+            notebook_str += String.raw`<script type="text/x-sage">` + "\n";
+
+            for (var j=0; j < curr_cell.source.length; j++) {
+                var curr_line = curr_cell.source[j];
+
+                notebook_str += curr_line;
+            }
+            notebook_str += "\n";
+            notebook_str += '</scr' + 'ipt>' + "\n";
+            notebook_str += '</div>' + "\n";
+            notebook_str += "\n";
+        }
+    }
+
+    notebook_str += String.raw`</body>` + "\n";
+
+
+    notebook_str += String.raw`</html>` + "\n";
+
+    return notebook_str;
+}
+function download(filename, text) {
+    var element = document.createElement('a');
+    element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(text));
+    element.setAttribute('download', filename);
+
+    element.style.display = 'none';
+    document.body.appendChild(element);
+
+    element.click();
+
+    document.body.removeChild(element);
+}
+function createAndDownload(source) {
+    updateSource(source);
+    var notebook_str = createNotebook(source, heading);
+    var path = window.location.pathname;
+    var filename = path.substring(path.lastIndexOf('/') + 1);
+
+    download(filename, notebook_str);
+}
+</script>
+
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script> 
+
+<script type="text/javascript">
+    source = [{"cell_type":"code","source":[]},{"cell_type":"code","source":[]},{"cell_type":"code","source":[]},{"cell_type":"code","source":[]},{"cell_type":"code","source":[]},{"cell_type":"code","source":[]},{"cell_type":"code","source":[]},{"cell_type":"code","source":[]},{"cell_type":"code","source":[]},{"cell_type":"code","source":[]}];
+    heading = String.raw`
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="UTF-8">
+<title>Sage notebook</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<style>
+    body {
+        font-family: "Courier New", Courier, "Lucida Console", "SF Mono", "Roboto Mono", monospace;
+        margin: 0em auto 0 auto;
+        padding: 2em;
+        width: 70vw;
+        min-width: 500px;
+    }
+
+    .sage-cell {
+        padding-top: 1em;
+        padding-bottom: 1em;
+    }
+
+    button.sagecell_evalButton {
+        position: fixed;
+        left: 1em;
+        width: 5em;
+    }
+
+    .sagecell button.sagecell_evalButton {
+        display: none;
+        top: 1em;
+        z-index: 2;
+    }
+
+    #fake_eval_button {
+        top: 1em;
+        z-index: 1;
+        background-color: white;
+        pointer-events: none;
+    }
+
+    #download_button {
+        top: 4em;
+        z-index: 1;
+    }
+
+    .sage-cell:focus-within button.sagecell_evalButton {
+        display: inline;
+    }
+
+    .sage-cell .CodeMirror{
+        border-width: 1px !important;
+    }
+
+    .sage-cell:focus-within .CodeMirror{
+        border-color: lightblue;
+    }
+
+    .sagecell .CodeMirror-scroll { max-height: none !important; }
+
+    .sagecell_poweredBy { display: none;}
+
+    ul {
+        padding-left: 1em;
+    }
+</style>
+`
+</script>
+
+<!----------------------------------------------------------------->
+<body>
+
+<button id="fake_eval_button" class="sagecell_evalButton ui-button ui-corner-all ui-widget">Run</button>
+<button id="download_button" class="sagecell_evalButton ui-button ui-corner-all ui-widget" onclick="createAndDownload(source)">Save</button>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+<div class="sage-cell">
+<script type="text/x-sage">
+
+</script>
+</div>
+
+</body>
+</html>
