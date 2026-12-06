@@ -123,3 +123,11 @@ Un recurso que me gusta mucho es exponer un resultado y posteriormente resumirlo
     \vskip2pt
 }{}
 ```
+
+-----
+
+### Bibliografía
+
+Tengo un fichero bibtex gigante con todos los items que alguna vez he citado. Cada vez que necesito una entrada, la copio de ahí y la pego en el proyecto correspondiente (en realidad uso un script de dmenu que me permite copiar la entrada sin tener que ir a buscar el fichero).
+
+A la hora de citar páginas web, se puede usar este [link](https://www.getbibtex.com/) para generar la correspondiente entrada de bibtex.
